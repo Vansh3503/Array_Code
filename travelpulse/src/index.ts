@@ -2,9 +2,10 @@ import tripJson from "../trip.json";
 import { ASSETS } from "./assets.gen";
 import type { EnrichedPing, Env, TrackerState, TravelEvent, TripConfig } from "./types";
 import { validatePing, sha256Hex } from "./validate";
-import { placesContaining, flagEmoji, shortCountryName } from "./geo";
+import { placesContaining, flagEmoji, shortCountryName, mapsLink } from "./geo";
+import { formatTimes } from "./time";
 import { detect } from "./detect";
-import { composeMessage, nextDestination } from "./message";
+import { composeMessage, nextDestination, templateSafe } from "./message";
 import { fetchWeather, reverseGeocode, weatherText } from "./enrich";
 import { parseRecipients, sendWhatsApp, verifyMetaSignature, waMode, type WaMode } from "./whatsapp";
 import {
@@ -363,11 +364,27 @@ async function handleAdmin(req: Request, env: Env, path: string): Promise<Respon
 
   if (path === "/api/admin/test-message" && req.method === "POST") {
     // Optional {"only":"Vansh"} limits the test to recipients whose label starts with that text.
-    const { only } = (await readJson(req)) as { only?: string };
-    const headline = `[TEST] TravelPulse is set up. You will receive ${cfg.traveler}'s travel updates here automatically.`;
-    const params = [headline, "Setup test", "—", "—", "—", "—", cfg.itinerary[0]?.label ?? "—", "—", liveUrl(env)];
+    const { only, welcome } = (await readJson(req)) as { only?: string; welcome?: boolean };
+    const home = formatTimes(now, cfg.homeTimezone, null, cfg.homeTimezone).home;
+    const first = cfg.places.find((p) => cfg.itinerary[0]?.match.includes(p.id));
+    const headline = welcome
+      ? `Hi! This is ${cfg.traveler}'s automatic travel tracker. You will get ${cfg.traveler}'s travel updates here during the trip (landings, arrivals, hotel, low battery). Please save this number. Open the live tracking link anytime to see the last confirmed location.`
+      : `[TEST] TravelPulse is set up. You will receive ${cfg.traveler}'s travel updates here automatically.`;
+    const params = welcome
+      ? [
+          headline,
+          `Trip starts from ${cfg.itinerary[0]?.label ?? "home"}`,
+          home,
+          home,
+          "—",
+          "—",
+          cfg.itinerary.slice(0, 4).map((s) => s.label.replace(/ \(.*\)$/, "")).join(" → "),
+          first ? mapsLink(first.lat, first.lon) : "—",
+          liveUrl(env),
+        ]
+      : [headline, "Setup test", "—", "—", "—", "—", cfg.itinerary[0]?.label ?? "—", "—", liveUrl(env)];
     const text = `✈️ Travel Update\n\n${headline}\n\nLive tracking: ${liveUrl(env)}`;
-    const deliveries = await deliver(env, null, text, params, false, now, typeof only === "string" ? only : undefined);
+    const deliveries = await deliver(env, null, text, params.map((p) => templateSafe(p, 500)), false, now, typeof only === "string" ? only : undefined);
     return json({ ok: true, mode: waMode(env), deliveries });
   }
 
