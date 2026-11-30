@@ -66,8 +66,10 @@ describe("validation", () => {
     expect(r.ok).toBe(true);
     if (r.ok) {
       expect(r.ping.deviceTs).toBe(now);
-      expect(r.ping.trigger).toBe("manual");
+      expect(r.ping.trigger).toBe("other"); // blank trigger = automatic run, not a check-in
     }
+    const m = await validatePing({ lat: 36.1247, lon: -115.1721, trigger: "manual" }, now, false);
+    expect(m.ok && m.ping.trigger).toBe("manual");
     const a = await validatePing({ lat: 36.1247, lon: -115.1721, battery: 55 }, now, false);
     const b2 = await validatePing({ lat: 36.1247, lon: -115.1721, battery: 55 }, now + 5000, false);
     expect(a.ok && b2.ok && a.ping.nonce === b2.ping.nonce).toBe(true); // same minute -> duplicate

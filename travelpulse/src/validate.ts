@@ -38,7 +38,10 @@ function text(v: unknown, max: number): string | null {
 }
 
 function normaliseTrigger(v: unknown): Trigger {
-  const t = (text(v, 40) ?? "manual").toLowerCase().replace(/[\s-]+/g, "_");
+  // A missing/blank trigger means an automatic run (e.g. an iOS automation whose input
+  // did not come through). Only an explicit "manual" counts as a deliberate check-in,
+  // so toggling airplane mode does not message the family every time.
+  const t = (text(v, 40) ?? "other").toLowerCase().replace(/[\s-]+/g, "_");
   return (TRIGGERS as string[]).includes(t) ? (t as Trigger) : "other";
 }
 
